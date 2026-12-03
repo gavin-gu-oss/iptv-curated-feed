@@ -12,3 +12,15 @@ https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_ch
 https://bloomberg.com/media-manifest/streams/us.m3u8
 #EXTINF:-1,CNN US
 https://tvsen6.aynaott.com/cnn/index.m3u8
+
+# Singapore and Taiwan English-language services
+#EXTINF:-1,CNA 新加坡亚洲新闻台
+https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8
+#EXTINF:-1,CNA 新加坡亚洲新闻台
+https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index_4.m3u8
+#EXTINF:-1,CNA 新加坡亚洲新闻台
+https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index_5.m3u8
+#EXTINF:-1,CNA 新加坡亚洲新闻台
+https://mumt05.tangotv.in/87NeALx2CNA/index.m3u8
+#EXTINF:-1,TaiwanPlus
+https://bcovlive-a.akamaihd.net/rce33d845cb9e42dfa302c7ac345f7858/ap-northeast-1/6282251407001/playlist.m3u8

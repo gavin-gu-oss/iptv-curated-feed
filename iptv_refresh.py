@@ -47,10 +47,13 @@ TAIZHOU = ('泰州新闻综合', '泰州公共', '泰州教育')
 JIANGSU_LOCAL = ('苏州新闻综合', '苏州社会经济', '苏州文化生活', '苏州电影娱乐', '苏州生活资讯', '苏州影像长廊', '无锡新闻综合', '南通新闻综合', '徐州新闻综合')
 OVERSEAS = (
     '凤凰卫视资讯台', '凤凰卫视中文台', 'TVBS亚洲台', '港台电视31', '港台电视32', 'HOY TV', 'HOY资讯台',
+    '港台电视33', '港台电视34', '港台电视35', 'HOY 76',
     '澳门资讯', '澳视澳门', '澳门综艺', '澳门体育', '澳门-Macau', '台视新闻台', '客家电视台',
     '大爱一台', '大爱二台', '大爱电视PLUS', '美国中文电视',
+    '民视新闻台', '壹新闻', '原住民族电视台', '人间卫视',
+    '新加坡 Channel 8', '新加坡 Channel U',
 )
-INTERNATIONAL = ('BBC News', 'CNN International', 'CNN US', 'France 24 English', 'DW English', 'Bloomberg TV')
+INTERNATIONAL = ('BBC News', 'CNN International', 'CNN US', 'France 24 English', 'DW English', 'Bloomberg TV', 'CNA 新加坡亚洲新闻台', 'TaiwanPlus')
 GROUPS = {
     '央视频道': CCTV,
     '省级卫视': SATELLITE,
