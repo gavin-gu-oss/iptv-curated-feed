@@ -17,7 +17,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -34,14 +34,6 @@ jobs:
           if [ -f docs/CCTV-Satellite-HD.m3u ]; then
             cp docs/CCTV-Satellite-HD.m3u data/CCTV-Satellite-HD.m3u
           fi
-      - name: Import current playlist on first run
-        if: ${{ hashFiles('docs/CCTV-Satellite-HD.m3u') == '' }}
-        env:
-          IPTV_BOOTSTRAP_URL: ${{ secrets.IPTV_BOOTSTRAP_URL }}
-        run: |
-          test -n "$IPTV_BOOTSTRAP_URL"
-          curl --fail --silent --show-error --max-time 20 "$IPTV_BOOTSTRAP_URL" -o data/CCTV-Satellite-HD.m3u
-          test "$(grep -c '^#EXTINF:' data/CCTV-Satellite-HD.m3u)" -ge 68
       - name: Verify and select live channels
         env:
           IPTV_CURATED_DIRECTORY: ${{ github.workspace }}/data
