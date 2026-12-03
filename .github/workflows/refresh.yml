@@ -55,7 +55,16 @@ jobs:
           git add docs/CCTV-Satellite-HD.m3u docs/.nojekyll
           if ! git diff --cached --quiet; then
             git commit -m 'Update verified IPTV playlist'
-            git push
+            for attempt in 1 2 3; do
+              git fetch origin main
+              git rebase origin/main
+              if git push origin HEAD:main; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                exit 1
+              fi
+            done
           fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
