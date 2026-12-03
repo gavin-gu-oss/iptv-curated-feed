@@ -1,0 +1,66 @@
+name: Refresh IPTV playlist
+
+on:
+  schedule:
+    - cron: '17 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: iptv-publish
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare channel candidates
+        run: |
+          command -v ffprobe
+          mkdir -p data docs
+          cp config/candidates.m3u data/extra.m3u
+          cp config/regional.m3u data/regional.m3u
+          cp config/overseas.m3u data/overseas.m3u
+          cp config/international.m3u data/international.m3u
+          if [ -f docs/CCTV-Satellite-HD.m3u ]; then
+            cp docs/CCTV-Satellite-HD.m3u data/CCTV-Satellite-HD.m3u
+          fi
+      - name: Import current playlist on first run
+        if: ${{ hashFiles('docs/CCTV-Satellite-HD.m3u') == '' }}
+        env:
+          IPTV_BOOTSTRAP_URL: ${{ secrets.IPTV_BOOTSTRAP_URL }}
+        run: |
+          test -n "$IPTV_BOOTSTRAP_URL"
+          curl --fail --silent --show-error --max-time 20 "$IPTV_BOOTSTRAP_URL" -o data/CCTV-Satellite-HD.m3u
+          test "$(grep -c '^#EXTINF:' data/CCTV-Satellite-HD.m3u)" -ge 68
+      - name: Verify and select live channels
+        env:
+          IPTV_CURATED_DIRECTORY: ${{ github.workspace }}/data
+        run: python3 iptv_refresh.py
+      - name: Store latest playlist
+        run: |
+          cp data/CCTV-Satellite-HD.m3u docs/CCTV-Satellite-HD.m3u
+          touch docs/.nojekyll
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/CCTV-Satellite-HD.m3u docs/.nojekyll
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update verified IPTV playlist'
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - name: Publish playlist
+        id: deployment
+        uses: actions/deploy-pages@v4
