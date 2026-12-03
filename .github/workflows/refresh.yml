@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Prepare channel candidates
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
           command -v ffprobe
           mkdir -p data docs
           cp config/candidates.m3u data/extra.m3u
