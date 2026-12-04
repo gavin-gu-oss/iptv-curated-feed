@@ -29,6 +29,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Prepare channel candidates
         run: |
           sudo apt-get update -qq
@@ -57,7 +59,13 @@ jobs:
             git commit -m 'Update verified IPTV playlist'
             for attempt in 1 2 3; do
               git fetch origin main
-              git rebase origin/main
+              if ! git diff --quiet HEAD origin/main -- iptv_refresh.py config/ .github/workflows/refresh.yml; then
+                echo 'Refresh inputs changed; refusing to publish a stale playlist.' >&2
+                exit 1
+              fi
+              # The local commit contains only generated playlist files.
+              # In a rebase, theirs is the local commit being replayed.
+              git rebase -X theirs origin/main
               if git push origin HEAD:main; then
                 break
               fi

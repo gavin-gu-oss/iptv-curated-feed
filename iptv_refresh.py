@@ -1,6 +1,7 @@
 import concurrent.futures
 from collections import deque
 import datetime
+import http.client
 import ipaddress
 import json
 import os
@@ -214,7 +215,7 @@ def probe(url):
             for minimum_width, quality in ((3840, 2160), (1440, 1080), (960, 720)):
                 if w >= minimum_width and h >= quality:
                     return quality, time.monotonic() - started, url, variant
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+    except (OSError, ValueError, KeyError, http.client.HTTPException, subprocess.SubprocessError):
         return None
     return None
 
@@ -248,7 +249,7 @@ def read_candidates():
     def fetch_feed(source):
         try:
             _, data = download(source, 2 * 1024 * 1024)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             print(f'Feed unavailable: {urllib.parse.urlsplit(source).hostname}, {type(error).__name__}', flush=True)
             return []
         return list(entries(data)) if data.startswith('#EXTM3U') else []
