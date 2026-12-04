@@ -38,6 +38,28 @@ NHK 综合、日本电视台、朝日电视台、TBS、富士电视台及东京�
 
 东方卫视和江苏卫视列在省级卫视组。上海、江苏省台、泰州等分组仅在有合格直播时显示。GitHub Actions 的探测结果反映运行器所在网络，实际换台和播放体验以播放器端为准。
 
+## 风景、动物、纪录片、太空和音乐
+
+原订阅会追加通过探测的「风景实况」「纪录片与艺术」「音乐广播」。视频按既有直播和画质要求筛选，广播单独验证 AAC 或 MP3 音轨。播放器须支持纯音频条目。专题使用 [独立候选清单](config/specialty.m3u)，检测结果不计入常规电视的覆盖率保护。部分海外节目会受播出地区或直播时段影响。
+
+| 分类 | 节目 | 观看入口 |
+| --- | --- | --- |
+| 风景实况 | 加拿大丘吉尔极光 | [Explore.org](https://explore.org/livecams/polar-bears-international/northern-lights-cam)，有直链候选，主要在当地夜间观看 |
+| 风景实况 | 富士山·河口湖 | [山梨县官方观景摄像头](https://www.pref.yamanashi.jp/livecamera/kawaguchiko/index.html) |
+| 风景实况 | 桃园石门水库 | [桃园观光导览网](https://travel.tycg.gov.tw/zh-tw/multimedia/live-camera/5) |
+| 动物直播 | 蒙特雷湾水族馆水母 | [Monterey Bay Aquarium](https://www.montereybayaquarium.org/cams-videos/live-cams/jelly-cam) |
+| 动物直播 | 圣迭戈动物园熊猫 | [San Diego Zoo](https://zoo.sandiegozoo.org/cams/giant-panda-cam) |
+| 纪录片与艺术 | PBS Nature | [Xumo Play](https://play.xumo.com/live-guide/pbs-nature)，有直链候选 |
+| 纪录片与艺术 | Classic Arts Showcase | [Classic Arts Showcase](https://www.classicartsshowcase.org/watch-classic-arts-showcase/)，有直链候选 |
+| 纪录片与艺术 | Stingray Naturescape | [Xumo Play](https://play.xumo.com/networks/stingray-naturescape/99991252)，有直链候选 |
+| 太空直播 | Sen 地球 4K | [Sen](https://www.sen.com/)，国际空间站相机 |
+| 太空直播 | NASA+ | [NASA 官方观看方式](https://www.nasa.gov/ways-to-watch/)，支持 Apple TV |
+| 音乐广播 | J1 HITS、J1 GOLD | [J1 Radio 直链](https://www.j1fm.tokyo/j1/developers/) |
+| 音乐广播 | SomaFM Groove Salad | [SomaFM 直链](https://somafm.com/groovesalad/directstreamlinks.html)，供个人收听 |
+| 音乐广播 | 香港电台第四台 | [香港电台](https://www.rthk.hk/radio/radio4)，有直链候选 |
+
+目前只有官方网页或平台入口的频道可从上表观看。找到可持续使用的媒体地址后，再加入候选并通过播放探测。
+
 ## GitHub 自动发布
 
 订阅地址为 `https://gavin-gu-oss.github.io/iptv-curated-feed/CCTV-Satellite-HD.m3u`。公开仓库 `iptv-curated-feed` 由 GitHub Actions 运行 `.github/workflows/refresh.yml`，每天北京时间 08:17 自动筛选，也可手动运行。每次读取 `docs/CCTV-Satellite-HD.m3u` 作为上一版，从 `config/*.m3u` 和公开上游重新筛选；成功时将结果提交到 `docs` 并部署 Pages。频道骤降达到保护阈值时，流程失败并保留已发布版本。GitHub 调度可能延迟，实际更新时间见 M3U 的 `# Updated` 标记。
