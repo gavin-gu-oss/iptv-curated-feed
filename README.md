@@ -35,7 +35,7 @@
 
 NHK 综合、日本电视台、朝日电视台、TBS、富士电视台及东京电视台等日本地面台的官方同步直播通常通过 [NHK ONE](https://www.nhk.or.jp/nhkone/) 或 [TVer](https://tver.jp/) 观看。TVer 实时播放针对手机、平板及电脑，电视端应用没有实时直播；也不保证日本境外或 VPN 使用。因此不会把未经授权的第三方转播地址冒充官方稳定直连。日本候选可以核对 [NHK WORLD-JAPAN](https://www3.nhk.or.jp/nhkworld/en/live/)、[Rチャンネル](https://channel.rakuten.co.jp/service/) 的频道信息。
 
-东方卫视和江苏卫视列在省级卫视组。上海、江苏省台、南京、泰州等分组仅在有合格直播时显示。VPS 的探测结果反映服务器所在网络，实际换台和播放体验以播放器端为准。
+东方卫视和江苏卫视列在省级卫视组。上海、江苏省台、南京、泰州等分组仅在有合格直播时显示。GitHub Actions 的探测结果反映运行器所在网络，实际换台和播放体验以播放器端为准。
 
 ## GitHub 自动发布
 
@@ -43,55 +43,15 @@ NHK 综合、日本电视台、朝日电视台、TBS、富士电视台及东京�
 
 首次启用时，在仓库 Settings → Pages 将 Build and deployment 设为 GitHub Actions，然后手动运行一次 Refresh IPTV playlist。仅发布验证后的 M3U 和 `.nojekyll`。
 
-## 在 Debian 12 VPS 上部署（可选）
+## 维护与手动更新
 
-准备 Python 3、FFmpeg、systemd 和一个现有 HTTPS 站点。下面的命令在仓库根目录运行。`extra.m3u` 已有自定义候选时，安装命令会保留它，更新候选时可按频道合并 `config/candidates.m3u`。
+本仓库是 IPTV 筛选、配置和发布的唯一正式工程。日常运行全部由 GitHub Actions 和 GitHub Pages 完成，无需 VPS、Caddy 或 systemd 定时器。
 
-```sh
-sudo apt-get update
-sudo apt-get install --no-install-recommends python3 ffmpeg ca-certificates tzdata
-
-getent passwd iptv-curated >/dev/null || \
-  sudo useradd --system --user-group --home-dir /var/lib/iptv-curated \
-    --shell /usr/sbin/nologin iptv-curated
-
-sudo install -d -m 0755 /opt/iptv-curated
-sudo install -d -m 0755 -o iptv-curated -g iptv-curated /var/lib/iptv-curated
-sudo install -m 0644 iptv_refresh.py /opt/iptv-curated/iptv_refresh.py
-if ! sudo test -e /var/lib/iptv-curated/extra.m3u; then
-  sudo install -m 0644 config/candidates.m3u /var/lib/iptv-curated/extra.m3u
-fi
-sudo install -m 0644 config/regional.m3u /var/lib/iptv-curated/regional.m3u
-sudo install -m 0644 config/overseas.m3u /var/lib/iptv-curated/overseas.m3u
-sudo install -m 0644 config/international.m3u /var/lib/iptv-curated/international.m3u
-sudo install -m 0644 systemd/iptv-refresh.service systemd/iptv-refresh.timer /etc/systemd/system/
-```
-
-GCP 如果把 DNS 指向链路本地地址，而且 systemd-resolved 已启用 `127.0.0.53`，加上以下 drop-in。它只为筛选服务改用本机 DNS stub，保留服务对私有地址和云元数据地址的封锁。
-
-```sh
-sudo install -D -m 0644 systemd/iptv-refresh.service.d/resolver.conf \
-  /etc/systemd/system/iptv-refresh.service.d/resolver.conf
-```
-
-```sh
-sudo systemctl daemon-reload
-sudo systemd-analyze verify iptv-refresh.service iptv-refresh.timer
-sudo systemctl start iptv-refresh.service
-sudo systemctl enable --now iptv-refresh.timer
-```
-
-定时器设为每天 `08:00 Asia/Shanghai`，服务超时为 20 分钟。首次运行完成后，确认 `/var/lib/iptv-curated/CCTV-Satellite-HD.m3u` 文件存在，再由现有 HTTPS 服务把该文件映射到选定的私有路径。仓库提供一份 [Caddy 路由示例](config/Caddyfile.example)。在实际部署中替换路径占位符。M3U 只下发播放地址，播放器直接访问片源。
-
-## 查日志和手动更新
-
-```sh
-systemctl list-timers iptv-refresh.timer
-sudo systemctl start iptv-refresh.service
-sudo journalctl -u iptv-refresh.service -n 50 --no-pager
-```
-
-新增候选可以追加到服务器的 `/var/lib/iptv-curated/extra.m3u`，使用 UTF-8 M3U 格式，每条 `#EXTINF` 下方放一个地址。同一频道可在候选文件里写多条。线上产物与私有订阅路径在部署环境中生成。
+- 手动更新：进入 Actions → Refresh IPTV playlist → Run workflow。
+- 日志：在对应运行记录中查看 Verify and select live channels 及 Publish playlist 步骤。
+- 新增候选：按频道修改 `config/candidates.m3u`、`config/regional.m3u`、`config/overseas.m3u` 或 `config/international.m3u`，使用 UTF-8 M3U 格式，每条 `#EXTINF` 下方放一个地址。同一频道可配置多个候选。
+- 异常保护：上游下载或单路探测出现 HTTP 协议异常时跳过该候选；有效频道覆盖率骤降时保留上一版，不发布空文件。
+- 订阅路径及频道分组保持不变。播放器直接访问片源，GitHub Pages 不转发视频流。
 
 ## 数据来源
 
@@ -99,4 +59,4 @@ sudo journalctl -u iptv-refresh.service -n 50 --no-pager
 
 地方频道补充候选见 [`config/regional.m3u`](config/regional.m3u)。频道可到各地广电入口核对。[上海看看新闻](https://live.kankanews.com/huikan)、[江苏荔枝网](https://live.jstv.com/)、[南京广电高清直播](https://www.nbs.cn/live/)、[泰州广电](https://www.tz2100.com/)。
 
-境外候选和频道身份可核对以下来源，候选仍需逐条通过 VPS 探测。 [凤凰卫视](https://www.phoenixtv.com/channel)、[香港电台](https://www.rthk.hk/tools/appstore/2023/index_tv.html)、[澳广视](https://www.tdm.com.mo/zh-hant/live)、[台视新闻](https://news.ttv.com.tw/LIVE/xzmjijloQDA)、[大爱电视](https://daai.tv/) 、[美国中文电视](https://www.sinovision.net/sys_msg/about_us/)。
+境外候选和频道身份可核对以下来源，候选仍需逐条通过 GitHub Actions 探测。 [凤凰卫视](https://www.phoenixtv.com/channel)、[香港电台](https://www.rthk.hk/tools/appstore/2023/index_tv.html)、[澳广视](https://www.tdm.com.mo/zh-hant/live)、[台视新闻](https://news.ttv.com.tw/LIVE/xzmjijloQDA)、[大爱电视](https://daai.tv/) 、[美国中文电视](https://www.sinovision.net/sys_msg/about_us/)。
