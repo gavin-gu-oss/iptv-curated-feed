@@ -44,28 +44,27 @@ SATELLITE = tuple(s + '卫视' for s in (
 SHANGHAI = ('上海新闻综合', '上海都市', '东方影视', '第一财经', '五星体育', '上海纪实人文', '上海新纪实', '上海教育', '哈哈炫动', '上海浦东电视台', '上海嘉定电视台', '上海崇明电视台')
 JIANGSU = ('江苏新闻', '江苏城市', '江苏综艺', '江苏影视', '江苏体育休闲', '江苏教育',
            '优漫卡通卫视', '江苏国际')
-NANJING = ('南京新闻综合', '南京教育科技', '南京十八·生活', '南京文旅纪录')
 TAIZHOU = ('泰州新闻综合', '泰州公共', '泰州教育')
-JIANGSU_LOCAL = ('苏州新闻综合', '苏州社会经济', '苏州文化生活', '苏州电影娱乐', '苏州生活资讯', '苏州影像长廊', '无锡新闻综合', '南通新闻综合', '徐州新闻综合')
 OVERSEAS = (
-    '凤凰卫视资讯台', '凤凰卫视中文台', 'TVBS亚洲台', '港台电视31', '港台电视32', 'HOY TV', 'HOY资讯台',
+    '凤凰卫视资讯台', '凤凰卫视中文台', '凤凰卫视香港台', 'TVBS亚洲台', '港台电视31', '港台电视32', 'HOY TV', 'HOY资讯台',
     '港台电视33', '港台电视34', '港台电视35', 'HOY 76',
-    '澳门资讯', '澳视澳门', '澳门综艺', '澳门体育', '澳门-Macau', '台视新闻台', '客家电视台',
+    '台视新闻台', 'TVBS新闻台', '客家电视台',
     '大爱一台', '大爱二台', '大爱电视PLUS', '美国中文电视',
     '民视新闻台', '壹新闻', '原住民族电视台', '人间卫视',
-    '新加坡 Channel 8', '新加坡 Channel U',
+    '新加坡 Channel 8', '新加坡 Channel U', '新加坡 Channel 5',
 )
-JAPAN = ('NHK WORLD-JAPAN', 'TOKYO MX 精选频道', '日テレNEWS', 'FNNプライムオンライン', 'ウェザーニュースLiVE')
-INTERNATIONAL = ('BBC News', 'CNN International', 'CNN US', 'France 24 English', 'DW English', 'Bloomberg TV', 'CNA 新加坡亚洲新闻台', 'TaiwanPlus')
+MALAYSIA = ('马来西亚 8TV', '马来西亚 TV3', 'RTM TV1', 'RTM TV2', 'RTM TV Okey', 'Berita RTM')
+JAPAN = ('NHK WORLD-JAPAN', 'TOKYO MX 精选频道', '日テレNEWS', 'FNNプライムオンライン',
+         '日テレNEWSセレクト', '共同通信News', 'ウェザーニュースLiVE')
+INTERNATIONAL = ('BBC News', 'CNN International', 'CNN US', 'France 24 English', 'DW English', 'Bloomberg TV', 'CNA 新加坡亚洲新闻台', 'CNA Originals', 'TaiwanPlus')
 GROUPS = {
     '央视频道': CCTV,
     '省级卫视': SATELLITE,
     '上海地方台': SHANGHAI,
     '江苏省台': JIANGSU,
-    '南京地方台': NANJING,
     '泰州地方台': TAIZHOU,
-    '江苏地方台': JIANGSU_LOCAL,
     '中文海外': OVERSEAS,
+    '马来西亚频道': MALAYSIA,
     '日本频道': JAPAN,
     '国际媒体': INTERNATIONAL,
 }
@@ -77,19 +76,15 @@ ALIASES = {
     '上海都市频道': '上海都市', '都市频道': '上海都市', '上海东方影视': '东方影视',
     '上海第一财经': '第一财经', '上海五星体育': '五星体育', '上海哈哈炫动': '哈哈炫动',
     '纪实人文': '上海纪实人文', '江苏公共新闻': '江苏新闻', '江苏体育': '江苏体育休闲',
-    '南京新闻': '南京新闻综合', '南京教科': '南京教育科技', '南京十八': '南京十八·生活',
     '泰州综合': '泰州新闻综合', '江苏泰州新闻综合': '泰州新闻综合',
     '江苏泰州公共': '泰州公共', '江苏泰州教育': '泰州教育',
-    '苏州综合': '苏州新闻综合', '苏州4K': '苏州影像长廊', '徐州综合': '徐州新闻综合',
     'TVBS ASIA': 'TVBS亚洲台', 'TVBS亚洲': 'TVBS亚洲台',
 }
 NAMES = tuple(sorted(set(CHANNEL_GROUP) | ALIASES.keys(), key=len, reverse=True))
 QUALITY = {2160: '4K', 1080: '1080P', 720: '720P'}
 HUNAN_PRIMARY = 'http://107.150.60.122/live/hnwshd.m3u8'
-PREFER_UHD = {'CCTV-1', 'CCTV-4K', 'CCTV-16', '湖南卫视', '东方卫视', '江苏卫视', '浙江卫视', '北京卫视', '深圳卫视', '广东卫视'}.union(OVERSEAS, JAPAN, INTERNATIONAL)
+PREFER_UHD = {'CCTV-1', 'CCTV-4K', 'CCTV-16', '湖南卫视', '东方卫视', '江苏卫视', '浙江卫视', '北京卫视', '深圳卫视', '广东卫视'}.union(OVERSEAS, MALAYSIA, JAPAN, INTERNATIONAL)
 UA = 'Mozilla/5.0 (compatible; Personal-IPTV-Playlist/1.0)'
-NANJING_HLS_HOSTS = {'nklive.nbs.cn', 'nklive1.nbs.cn', 'nklive2.nbs.cn'}
-NANJING_PLAYBACK_UA = 'Lavf/59.27.100'
 EPHEMERAL = {'auth_key', 'livekey', 'access_token', 'token', 'expires', 'expire'}
 
 
@@ -138,13 +133,9 @@ class PublicRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def stream_user_agent(url):
-    return NANJING_PLAYBACK_UA if urllib.parse.urlsplit(url).hostname in NANJING_HLS_HOSTS else UA
-
-
 def download(url, max_bytes):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), PublicRedirects())
-    request = urllib.request.Request(public_url(url), headers={'User-Agent': stream_user_agent(url)})
+    request = urllib.request.Request(public_url(url), headers={'User-Agent': UA})
     with opener.open(request, timeout=4) as response:
         result = response.read(max_bytes + 1)
         if len(result) > max_bytes:
@@ -204,7 +195,7 @@ def probe(url):
         args = [
             '/usr/bin/ffprobe', '-v', 'error', '-protocol_whitelist', 'http,https,tcp,tls,crypto',
             '-rw_timeout', '4500000', '-analyzeduration', '1750000', '-probesize', '1000000',
-            '-user_agent', stream_user_agent(variant), '-f', 'hls', '-select_streams', 'v:0',
+            '-user_agent', UA, '-f', 'hls', '-select_streams', 'v:0',
             '-show_entries', 'stream=width,height,codec_name', '-of', 'json', variant,
         ]
         result = subprocess.run(args, capture_output=True, timeout=11, check=True)
@@ -272,7 +263,7 @@ def write_result(selected):
         return False
     updated = datetime.datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(timespec='seconds')
     lines = ['#EXTM3U', f'# Updated {updated}']
-    regional_order = {'中文海外': 1, '日本频道': 2, '国际媒体': 3}
+    regional_order = {'中文海外': 1, '马来西亚频道': 2, '日本频道': 3, '国际媒体': 4}
     ordered = sorted(selected, key=lambda item: (
         regional_order.get(CHANNEL_GROUP[item[0]], 0),
         -item[1] if CHANNEL_GROUP[item[0]] in regional_order else 0,
