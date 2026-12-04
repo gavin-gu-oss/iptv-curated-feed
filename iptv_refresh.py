@@ -54,6 +54,7 @@ OVERSEAS = (
     '民视新闻台', '壹新闻', '原住民族电视台', '人间卫视',
     '新加坡 Channel 8', '新加坡 Channel U',
 )
+JAPAN = ('NHK WORLD-JAPAN', 'TOKYO MX 精选频道', '日テレNEWS', 'FNNプライムオンライン', 'ウェザーニュースLiVE')
 INTERNATIONAL = ('BBC News', 'CNN International', 'CNN US', 'France 24 English', 'DW English', 'Bloomberg TV', 'CNA 新加坡亚洲新闻台', 'TaiwanPlus')
 GROUPS = {
     '央视频道': CCTV,
@@ -64,6 +65,7 @@ GROUPS = {
     '泰州地方台': TAIZHOU,
     '江苏地方台': JIANGSU_LOCAL,
     '中文海外': OVERSEAS,
+    '日本频道': JAPAN,
     '国际媒体': INTERNATIONAL,
 }
 CHANNEL_GROUP = {name: group for group, names in GROUPS.items() for name in names}
@@ -83,7 +85,7 @@ ALIASES = {
 NAMES = tuple(sorted(set(CHANNEL_GROUP) | ALIASES.keys(), key=len, reverse=True))
 QUALITY = {2160: '4K', 1080: '1080P', 720: '720P'}
 HUNAN_PRIMARY = 'http://107.150.60.122/live/hnwshd.m3u8'
-PREFER_UHD = {'CCTV-1', 'CCTV-4K', 'CCTV-16', '湖南卫视', '东方卫视', '江苏卫视', '浙江卫视', '北京卫视', '深圳卫视', '广东卫视'}.union(OVERSEAS, INTERNATIONAL)
+PREFER_UHD = {'CCTV-1', 'CCTV-4K', 'CCTV-16', '湖南卫视', '东方卫视', '江苏卫视', '浙江卫视', '北京卫视', '深圳卫视', '广东卫视'}.union(OVERSEAS, JAPAN, INTERNATIONAL)
 UA = 'Mozilla/5.0 (compatible; Personal-IPTV-Playlist/1.0)'
 NANJING_HLS_HOSTS = {'nklive.nbs.cn', 'nklive1.nbs.cn', 'nklive2.nbs.cn'}
 NANJING_PLAYBACK_UA = 'Lavf/59.27.100'
@@ -269,7 +271,11 @@ def write_result(selected):
         return False
     updated = datetime.datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(timespec='seconds')
     lines = ['#EXTM3U', f'# Updated {updated}']
-    ordered = sorted(selected, key=lambda item: (1, -item[1]) if item[0] in OVERSEAS else (2, -item[1]) if item[0] in INTERNATIONAL else (0, 0))
+    regional_order = {'中文海外': 1, '日本频道': 2, '国际媒体': 3}
+    ordered = sorted(selected, key=lambda item: (
+        regional_order.get(CHANNEL_GROUP[item[0]], 0),
+        -item[1] if CHANNEL_GROUP[item[0]] in regional_order else 0,
+    ))
     for name, height, url in ordered:
         group = CHANNEL_GROUP[name]
         quality = QUALITY[height]
