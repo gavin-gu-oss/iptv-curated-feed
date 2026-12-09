@@ -25,7 +25,6 @@ EXTRA = DIRECTORY / 'extra.m3u'
 REGIONAL_SEED = DIRECTORY / 'regional.m3u'
 OVERSEAS_SEED = DIRECTORY / 'overseas.m3u'
 INTERNATIONAL_SEED = DIRECTORY / 'international.m3u'
-SPECIALTY_SEED = Path(__file__).resolve().parent / 'config' / 'specialty.m3u'
 SOURCES = (
     'https://www.91zhibo.net/iptv/live.m3u',
     'https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_all_status.m3u8',
@@ -58,13 +57,6 @@ MALAYSIA = ('马来西亚 8TV', '马来西亚 TV3', 'RTM TV1', 'RTM TV2', 'RTM T
 JAPAN = ('NHK WORLD-JAPAN', 'TOKYO MX 精选频道', '日テレNEWS', 'FNNプライムオンライン',
          '日テレNEWSセレクト', '共同通信News', 'ウェザーニュースLiVE')
 INTERNATIONAL = ('BBC News', 'CNN International', 'CNN US', 'France 24 English', 'DW English', 'Bloomberg TV', 'CNA 新加坡亚洲新闻台', 'CNA Originals', 'TaiwanPlus')
-RADIO = ('J1 HITS 日语流行', 'J1 GOLD 昭和金曲', 'SomaFM Groove Salad', '香港电台第四台')
-SPECIALTY_GROUPS = {
-    '风景实况': ('加拿大丘吉尔极光',),
-    '纪录片与艺术': ('PBS Nature', 'Classic Arts Showcase', 'Stingray Naturescape'),
-    '音乐广播': RADIO,
-}
-SPECIALTY_CHANNELS = frozenset(name for names in SPECIALTY_GROUPS.values() for name in names)
 GROUPS = {
     '央视频道': CCTV,
     '省级卫视': SATELLITE,
@@ -75,7 +67,6 @@ GROUPS = {
     '马来西亚频道': MALAYSIA,
     '日本频道': JAPAN,
     '国际媒体': INTERNATIONAL,
-    **SPECIALTY_GROUPS,
 }
 CHANNEL_GROUP = {name: group for group, names in GROUPS.items() for name in names}
 ALIASES = {
@@ -195,30 +186,20 @@ def live_variant(url):
     return None
 
 
-def probe(url, *, radio=False):
+def probe(url):
     started = time.monotonic()
     try:
-        is_hls = not radio or urllib.parse.urlsplit(url).path.lower().endswith('.m3u8')
-        variant = live_variant(url) if is_hls else public_url(url)
+        variant = live_variant(url)
         if variant is None:
             return None
         args = [
             '/usr/bin/ffprobe', '-v', 'error', '-protocol_whitelist', 'http,https,tcp,tls,crypto',
-            '-rw_timeout', '4500000', '-user_agent', UA,
+            '-rw_timeout', '4500000', '-analyzeduration', '1750000', '-probesize', '1000000',
+            '-user_agent', UA, '-f', 'hls', '-select_streams', 'v:0',
+            '-show_entries', 'stream=width,height,codec_name', '-of', 'json', variant,
         ]
-        if is_hls:
-            args.extend(('-f', 'hls'))
-        if radio:
-            args.extend(('-analyzeduration', '1000000', '-probesize', '65536', '-select_streams', 'a:0'))
-        else:
-            args.extend(('-analyzeduration', '1750000', '-probesize', '1000000', '-select_streams', 'v:0'))
-        args.extend(('-show_entries', 'stream=width,height,codec_name', '-of', 'json', variant))
         result = subprocess.run(args, capture_output=True, timeout=11, check=True)
         for stream in json.loads(result.stdout)['streams']:
-            if radio:
-                if stream.get('codec_name') in {'aac', 'mp3'}:
-                    return 0, time.monotonic() - started, url, variant
-                continue
             w, h = stream.get('width'), stream.get('height')
             if stream.get('codec_name') not in {'h264', 'hevc'} or not isinstance(w, int) or not isinstance(h, int):
                 continue
@@ -233,16 +214,13 @@ def probe(url, *, radio=False):
 def select(item):
     channel, urls = item
     best = None
-    radio = channel in RADIO
     deadline = time.monotonic() + 75
     for url in list(candidate_urls(channel, urls))[:22]:
         if time.monotonic() >= deadline:
             break
-        result = probe(url, radio=radio)
+        result = probe(url)
         if result is None:
             continue
-        if radio:
-            return channel, result
         if channel == '湖南卫视' and url == HUNAN_PRIMARY and result[0] >= 1080:
             return channel, result
         if best is None or (result[0], -result[1]) > (best[0], -best[1]):
@@ -257,11 +235,6 @@ def read_candidates():
     for path in (PLAYLIST, REGIONAL_SEED, EXTRA, SEED, OVERSEAS_SEED, INTERNATIONAL_SEED):
         if path.is_file():
             for name, url in entries(path.read_text(encoding='utf-8')):
-                if name not in SPECIALTY_CHANNELS:
-                    candidates[name].append(url)
-    if SPECIALTY_SEED.is_file():
-        for name, url in entries(SPECIALTY_SEED.read_text(encoding='utf-8')):
-            if name in SPECIALTY_CHANNELS:
                 candidates[name].append(url)
 
     def fetch_feed(source):
@@ -275,38 +248,30 @@ def read_candidates():
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         for feed in pool.map(fetch_feed, SOURCES):
             for name, url in feed:
-                if name not in SPECIALTY_CHANNELS:
-                    candidates[name].append(url)
+                candidates[name].append(url)
     return candidates
 
 
 def write_result(selected):
     if PLAYLIST.is_file():
-        former = sum(
-            name not in SPECIALTY_CHANNELS for name, _ in entries(PLAYLIST.read_text(encoding='utf-8'))
-        )
-        current = sum(name not in SPECIALTY_CHANNELS for name, _, _ in selected)
-        if current < former - max(2, former // 5):
-            print(f'Coverage dropped from {former} to {current}; keeping the last published file.', flush=True)
+        former = sum(1 for _ in entries(PLAYLIST.read_text(encoding='utf-8')))
+        if len(selected) < former - max(2, former // 5):
+            print(f'Coverage dropped from {former} to {len(selected)}; keeping the last published file.', flush=True)
             return False
     if not selected:
         print('No qualified streams; keeping the last published file.', flush=True)
         return False
     updated = datetime.datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(timespec='seconds')
     lines = ['#EXTM3U', f'# Updated {updated}']
-    ranked_groups = ('中文海外', '马来西亚频道', '日本频道', '国际媒体', *SPECIALTY_GROUPS)
-    regional_order = {group: rank for rank, group in enumerate(ranked_groups, 1)}
+    regional_order = {'中文海外': 1, '马来西亚频道': 2, '日本频道': 3, '国际媒体': 4}
     ordered = sorted(selected, key=lambda item: (
         regional_order.get(CHANNEL_GROUP[item[0]], 0),
         -item[1] if CHANNEL_GROUP[item[0]] in regional_order else 0,
     ))
     for name, height, url in ordered:
         group = CHANNEL_GROUP[name]
-        metadata = f'#EXTINF:-1 tvg-id="{name}" tvg-name="{name}" group-title="{group}"'
-        if name in RADIO:
-            lines.extend([f'{metadata} radio="true",{name}', url])
-        else:
-            lines.extend([f'{metadata},{name} {QUALITY[height]}', url])
+        quality = QUALITY[height]
+        lines.extend([f'#EXTINF:-1 tvg-id="{name}" tvg-name="{name}" group-title="{group}",{name} {quality}', url])
     with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=DIRECTORY, delete=False) as output:
         temporary = Path(output.name)
         try:
@@ -318,8 +283,7 @@ def write_result(selected):
         finally:
             temporary.unlink(missing_ok=True)
     counts = ', '.join(f'{label}={sum(h == height for _, h, _ in selected)}' for height, label in QUALITY.items())
-    radio_count = sum(name in RADIO for name, _, _ in selected)
-    print(f'Published {len(selected)} channels: {counts}, radio={radio_count}', flush=True)
+    print(f'Published {len(selected)} channels: {counts}', flush=True)
     return True
 
 
