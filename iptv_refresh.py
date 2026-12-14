@@ -90,7 +90,8 @@ CORE_GROUPS = {'央视频道', '省级卫视'}
 MIN_CORE_CHANNELS = 35
 HUNAN_PRIMARY = 'http://107.150.60.122/live/hnwshd.m3u8'
 PREFER_UHD = {'CCTV-1', 'CCTV-4K', 'CCTV-16', '湖南卫视', '东方卫视', '江苏卫视', '浙江卫视', '北京卫视', '深圳卫视', '广东卫视'}.union(OVERSEAS, MALAYSIA, JAPAN, INTERNATIONAL)
-UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+# Keep a non-browser UA: browser-like UAs trigger CloudFront 403 WAF checks on RTM feeds.
+UA = 'Mozilla/5.0 (compatible; Personal-IPTV-Playlist/1.0)'
 FFPROBE = shutil.which('ffprobe') or '/usr/bin/ffprobe'
 EPHEMERAL = {'auth_key', 'livekey', 'access_token', 'token', 'expires', 'expire'}
 
