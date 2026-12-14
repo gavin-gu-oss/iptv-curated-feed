@@ -2,7 +2,9 @@ name: Refresh IPTV playlist
 
 on:
   schedule:
-    - cron: '17 0 * * *'
+    # Avoid the UTC 00:00 global cron peak (Beijing 05:23 and 17:41)
+    - cron: '23 21 * * *'
+    - cron: '41 9 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -24,17 +26,21 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       - name: Prepare channel candidates
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          for attempt in 1 2; do
+            if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; then
+              break
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              exit 1
+            fi
+            sleep 5
+          done
           command -v ffprobe
           mkdir -p data docs
           cp config/candidates.m3u data/extra.m3u
@@ -50,34 +56,48 @@ jobs:
         run: python3 iptv_refresh.py
       - name: Store latest playlist
         run: |
-          cp data/CCTV-Satellite-HD.m3u docs/CCTV-Satellite-HD.m3u
-          touch docs/.nojekyll
+          cp data/CCTV-Satellite-HD.m3u "$RUNNER_TEMP/CCTV-Satellite-HD.m3u"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/CCTV-Satellite-HD.m3u docs/.nojekyll
-          if ! git diff --cached --quiet; then
+          BASE_SHA=$(git rev-parse HEAD)
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin main
+            if ! git diff --quiet "$BASE_SHA" origin/main -- iptv_refresh.py config/ .github/workflows/refresh.yml; then
+              echo 'Refresh inputs changed; refusing to publish a stale playlist.' >&2
+              exit 1
+            fi
+            git reset --hard origin/main
+            mkdir -p docs
+            cp "$RUNNER_TEMP/CCTV-Satellite-HD.m3u" docs/CCTV-Satellite-HD.m3u
+            touch docs/.nojekyll
+            git add docs/CCTV-Satellite-HD.m3u docs/.nojekyll
+            if git diff --cached --quiet; then
+              break
+            fi
             git commit -m 'Update verified IPTV playlist'
-            for attempt in 1 2 3; do
-              git fetch origin main
-              if ! git diff --quiet HEAD origin/main -- iptv_refresh.py config/ .github/workflows/refresh.yml; then
-                echo 'Refresh inputs changed; refusing to publish a stale playlist.' >&2
-                exit 1
-              fi
-              # The local commit contains only generated playlist files.
-              # In a rebase, theirs is the local commit being replayed.
-              git rebase -X theirs origin/main
-              if git push origin HEAD:main; then
-                break
-              fi
-              if [ "$attempt" -eq 3 ]; then
-                exit 1
-              fi
-            done
-          fi
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+            if git push origin HEAD:main; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep 3
+          done
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+
+  deploy:
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait for artifact indexing
+        run: sleep 5
       - name: Publish playlist
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

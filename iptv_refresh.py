@@ -1,12 +1,14 @@
 import concurrent.futures
 from collections import deque
 import datetime
+import functools
 import http.client
 import ipaddress
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -16,6 +18,8 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
+
+socket.setdefaulttimeout(6)
 
 
 DIRECTORY = Path(os.environ.get('IPTV_CURATED_DIRECTORY', '/var/lib/iptv-curated'))
@@ -82,9 +86,12 @@ ALIASES = {
 }
 NAMES = tuple(sorted(set(CHANNEL_GROUP) | ALIASES.keys(), key=len, reverse=True))
 QUALITY = {2160: '4K', 1080: '1080P', 720: '720P'}
+CORE_GROUPS = {'央视频道', '省级卫视'}
+MIN_CORE_CHANNELS = 35
 HUNAN_PRIMARY = 'http://107.150.60.122/live/hnwshd.m3u8'
 PREFER_UHD = {'CCTV-1', 'CCTV-4K', 'CCTV-16', '湖南卫视', '东方卫视', '江苏卫视', '浙江卫视', '北京卫视', '深圳卫视', '广东卫视'}.union(OVERSEAS, MALAYSIA, JAPAN, INTERNATIONAL)
-UA = 'Mozilla/5.0 (compatible; Personal-IPTV-Playlist/1.0)'
+UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+FFPROBE = shutil.which('ffprobe') or '/usr/bin/ffprobe'
 EPHEMERAL = {'auth_key', 'livekey', 'access_token', 'token', 'expires', 'expire'}
 
 
@@ -115,15 +122,24 @@ def entries(text):
             name = None
 
 
+@functools.lru_cache(maxsize=4096)
+def _verify_public_host(hostname, port):
+    entries_info = socket.getaddrinfo(hostname, port, socket.AF_INET, socket.SOCK_STREAM)
+    if not entries_info:
+        raise ValueError('No public IPv4 address')
+    for entry in entries_info:
+        if not ipaddress.ip_address(entry[4][0]).is_global:
+            raise ValueError('Non-public IP address')
+    return True
+
+
 def public_url(url):
     if not url or len(url) > 2048 or any(c.isspace() or c in ';|<>' for c in url):
         raise ValueError('Invalid URL')
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username is not None:
         raise ValueError('Unsupported URL')
-    for entry in socket.getaddrinfo(parsed.hostname, parsed.port, socket.AF_INET, socket.SOCK_STREAM):
-        if not ipaddress.ip_address(entry[4][0]).is_global:
-            raise ValueError('Non-public IP address')
+    _verify_public_host(parsed.hostname, parsed.port)
     return url
 
 
@@ -133,14 +149,23 @@ class PublicRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download(url, max_bytes):
+def decode_text(raw):
+    for encoding in ('utf-8-sig', 'gb18030'):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode('utf-8', errors='replace')
+
+
+def download(url, max_bytes, timeout=5):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), PublicRedirects())
     request = urllib.request.Request(public_url(url), headers={'User-Agent': UA})
-    with opener.open(request, timeout=4) as response:
+    with opener.open(request, timeout=timeout) as response:
         result = response.read(max_bytes + 1)
         if len(result) > max_bytes:
             raise ValueError('Response is too large')
-        return response.geturl(), result.decode('utf-8-sig')
+        return response.geturl(), decode_text(result)
 
 
 def candidate_urls(channel, urls):
@@ -193,13 +218,13 @@ def probe(url):
         if variant is None:
             return None
         args = [
-            '/usr/bin/ffprobe', '-v', 'error', '-protocol_whitelist', 'http,https,tcp,tls,crypto',
+            FFPROBE, '-v', 'error', '-protocol_whitelist', 'http,https,tcp,tls,crypto',
             '-rw_timeout', '4500000', '-analyzeduration', '1750000', '-probesize', '1000000',
             '-user_agent', UA, '-f', 'hls', '-select_streams', 'v:0',
             '-show_entries', 'stream=width,height,codec_name', '-of', 'json', variant,
         ]
         result = subprocess.run(args, capture_output=True, timeout=11, check=True)
-        for stream in json.loads(result.stdout)['streams']:
+        for stream in json.loads(result.stdout).get('streams', []):
             w, h = stream.get('width'), stream.get('height')
             if stream.get('codec_name') not in {'h264', 'hevc'} or not isinstance(w, int) or not isinstance(h, int):
                 continue
@@ -238,12 +263,20 @@ def read_candidates():
                 candidates[name].append(url)
 
     def fetch_feed(source):
-        try:
-            _, data = download(source, 2 * 1024 * 1024)
-        except (OSError, ValueError, http.client.HTTPException) as error:
-            print(f'Feed unavailable: {urllib.parse.urlsplit(source).hostname}, {type(error).__name__}', flush=True)
-            return []
-        return list(entries(data)) if data.startswith('#EXTM3U') else []
+        host = urllib.parse.urlsplit(source).hostname
+        last_error = None
+        for attempt in range(2):
+            try:
+                _, data = download(source, 2 * 1024 * 1024, timeout=12)
+                matched = list(entries(data)) if data.lstrip().startswith('#EXTM3U') else []
+                print(f'Feed loaded: {host} ({urllib.parse.urlsplit(source).path}) -> {len(matched)} candidates', flush=True)
+                return matched
+            except (OSError, ValueError, http.client.HTTPException) as error:
+                last_error = error
+                if attempt == 0:
+                    time.sleep(1.5)
+        print(f'Feed unavailable: {host}, {type(last_error).__name__}', flush=True)
+        return []
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         for feed in pool.map(fetch_feed, SOURCES):
@@ -253,14 +286,20 @@ def read_candidates():
 
 
 def write_result(selected):
-    if PLAYLIST.is_file():
-        former = sum(1 for _ in entries(PLAYLIST.read_text(encoding='utf-8')))
-        if len(selected) < former - max(2, former // 5):
-            print(f'Coverage dropped from {former} to {len(selected)}; keeping the last published file.', flush=True)
-            return False
     if not selected:
         print('No qualified streams; keeping the last published file.', flush=True)
         return False
+    core_total = sum(len(GROUPS[g]) for g in CORE_GROUPS)
+    core_count = sum(CHANNEL_GROUP[name] in CORE_GROUPS for name, _, _ in selected)
+    if core_count < MIN_CORE_CHANNELS:
+        print(f'Core coverage dropped to {core_count}/{core_total} (min {MIN_CORE_CHANNELS}); keeping the last published file.', flush=True)
+        return False
+    former = None
+    if PLAYLIST.is_file():
+        former = sum(1 for _ in entries(PLAYLIST.read_text(encoding='utf-8')))
+        if len(selected) < former - max(3, former // 4):
+            print(f'Coverage dropped from {former} to {len(selected)}; keeping the last published file.', flush=True)
+            return False
     updated = datetime.datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(timespec='seconds')
     lines = ['#EXTM3U', f'# Updated {updated}']
     regional_order = {'中文海外': 1, '马来西亚频道': 2, '日本频道': 3, '国际媒体': 4}
@@ -283,7 +322,8 @@ def write_result(selected):
         finally:
             temporary.unlink(missing_ok=True)
     counts = ', '.join(f'{label}={sum(h == height for _, h, _ in selected)}' for height, label in QUALITY.items())
-    print(f'Published {len(selected)} channels: {counts}', flush=True)
+    delta = f', delta {len(selected) - former:+d} vs previous {former}' if former is not None else ''
+    print(f'Published {len(selected)} channels (core {core_count}/{core_total}{delta}): {counts}', flush=True)
     return True
 
 

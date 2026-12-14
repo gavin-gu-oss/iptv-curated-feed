@@ -1,6 +1,6 @@
 # 央视与卫视 M3U 每日筛选
 
-这个项目每天从公开播放列表收集候选，实测直播清单和视频分辨率，再生成 Apple TV 等播放器可订阅的 `CCTV-Satellite-HD.m3u`。GitHub Actions 每天北京时间 08:17 执行筛选，GitHub Pages 提供播放器订阅地址。
+这个项目每天从公开播放列表收集候选，实测直播清单和视频分辨率，再生成 Apple TV 等播放器可订阅的 `CCTV-Satellite-HD.m3u`。GitHub Actions 每天北京时间 05:23 和 17:41 自动执行筛选，GitHub Pages 提供播放器订阅地址。
 
 ## 每天怎么筛
 
@@ -12,7 +12,7 @@
 | 检查直播 | 读取 HLS 清单，检查直播分片并排除有结束标记或标为 VOD 的清单。遇到多码率清单，选择声明分辨率最高的变体进行探测。最后用 FFprobe 读取实际的视频编码和画面尺寸。 |
 | 选择画质 | 接受 H.264 或 HEVC。达到 `3840×2160` 标为 4K，达到 `1440×1080` 标为 1080P，达到 `960×720` 标为 720P。每档同时要求宽、高达标。优先高档，同档优先探测耗时较短的地址。拿到 4K 就结束。普通频道拿到 4 秒内探测成功的 1080P 也可结束，重点频道会继续找 4K。 |
 | 生成 M3U | 每台只保留一路，按频道表输出。若不同标签解析到同一个变体地址，只保留顺序靠前的频道。播放器收到原始入口，便于上游处理跳转和自适应。 |
-| 发布或保留上一版 | 先完整写入临时文件，再原子替换。零合格源时保留旧文件。若新版本频道数下降超过 `max(2, 上一版频道数 // 5)`，也保留旧文件。小幅波动时，某台没有合格源就会从当日清单省略，日志列出缺项。 |
+| 发布或保留上一版 | 先完整写入临时文件，再原子替换。零合格源、核心央视与卫视不足 35 路或新版本总频道数下降超过 `max(3, 上一版频道数 // 4)` 时保留旧文件。小幅波动时，某台没有合格源就会从当日清单省略，日志列出缺项。 |
 
 香港、台湾、新加坡、马来西亚和日本的候选地址收录在 `config/overseas.m3u` 和 `config/international.m3u`。部分频道会按地区限制播出，实际能否播放取决于播放器所用的网络。节目表和直播入口可在 [香港电台](https://www.rthk.hk/tv)、[民视新闻网](https://www.ftvnews.com.tw/Live_list.aspx)、[TaiwanPlus](https://www.taiwanplus.com/taiwanplustv)、[CNA](https://www.channelnewsasia.com/watch) 和 [mewatch](https://www.mewatch.sg/list/Mediacorp-Channels-229205) 核对。
 
@@ -40,7 +40,7 @@ NHK 综合、日本电视台、朝日电视台、TBS、富士电视台及东京�
 
 ## GitHub 自动发布
 
-订阅地址为 `https://gavin-gu-oss.github.io/iptv-curated-feed/CCTV-Satellite-HD.m3u`。公开仓库 `iptv-curated-feed` 由 GitHub Actions 运行 `.github/workflows/refresh.yml`，每天北京时间 08:17 自动筛选，也可手动运行。每次读取 `docs/CCTV-Satellite-HD.m3u` 作为上一版，从 `config/*.m3u` 和公开上游重新筛选；成功时将结果提交到 `docs` 并部署 Pages。频道骤降达到保护阈值时，流程失败并保留已发布版本。GitHub 调度可能延迟，实际更新时间见 M3U 的 `# Updated` 标记。
+订阅地址为 `https://gavin-gu-oss.github.io/iptv-curated-feed/CCTV-Satellite-HD.m3u`。公开仓库 `iptv-curated-feed` 由 GitHub Actions 运行 `.github/workflows/refresh.yml`，每天北京时间 05:23 和 17:41 自动筛选（避开 UTC 00:00 调度高峰），也可手动运行。每次读取 `docs/CCTV-Satellite-HD.m3u` 作为上一版，从 `config/*.m3u` 和公开上游重新筛选；成功时将结果提交到 `docs` 并通过独立的 `deploy` 任务部署 Pages。频道骤降达到保护阈值时，流程失败并保留已发布版本。GitHub 调度可能仍有轻微延迟，实际更新时间见 M3U 的 `# Updated` 标记。
 
 首次启用时，在仓库 Settings → Pages 将 Build and deployment 设为 GitHub Actions，然后手动运行一次 Refresh IPTV playlist。仅发布验证后的 M3U 和 `.nojekyll`。
 
