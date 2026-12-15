@@ -112,14 +112,8 @@ https://cdn5.163189.xyz/live/rthk31/stream.m3u8
 https://cdn5.163189.xyz/live/rthk32/stream.m3u8
 #EXTINF:-1 tvg-id="民视新闻台" tvg-name="民视新闻台" group-title="中文海外",民视新闻台 1080P
 http://38.64.72.148/hls/modn/list/4012/chunklist0.m3u8
-#EXTINF:-1 tvg-id="TVB翡翠台" tvg-name="TVB翡翠台" group-title="中文海外",TVB翡翠台 720P
-http://122.152.202.33/s/81a8a44f/index.m3u8?id=53
-#EXTINF:-1 tvg-id="TVB明珠台" tvg-name="TVB明珠台" group-title="中文海外",TVB明珠台 720P
-http://122.152.202.33/s/81a8a44f/index.m3u8?id=23
 #EXTINF:-1 tvg-id="TVB无线新闻台" tvg-name="TVB无线新闻台" group-title="中文海外",TVB无线新闻台 720P
 https://h5cdn3.kylintv.tv/live/tvbnews_iphone.m3u8
-#EXTINF:-1 tvg-id="TVBS新闻台" tvg-name="TVBS新闻台" group-title="中文海外",TVBS新闻台 720P
-http://61.221.215.25:8800/hls/9/index.m3u8
 #EXTINF:-1 tvg-id="大爱电视PLUS" tvg-name="大爱电视PLUS" group-title="中文海外",大爱电视PLUS 720P
 https://pull.daaiplus.com/live-DAAIPLUS/live-DAAIPLUS_HD.m3u8
 #EXTINF:-1 tvg-id="原住民族电视台" tvg-name="原住民族电视台" group-title="中文海外",原住民族电视台 720P

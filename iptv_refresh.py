@@ -118,6 +118,9 @@ QUALITY = {2160: '4K', 1080: '1080P', 720: '720P'}
 CORE_GROUPS = {'央视频道', '省级卫视'}
 MIN_CORE_CHANNELS = 35
 HUNAN_PRIMARY = 'http://107.150.60.122/live/hnwshd.m3u8'
+# Hosts/domains known to serve fake App-promo QR loops or stale looped recordings.
+BLOCKED_HOSTS = {'122.152.202.33', '61.221.215.25'}
+BLOCKED_HOST_SUFFIXES = ('cnlive.club',)
 PREFER_UHD = {'CCTV-1', 'CCTV-4K', 'CCTV-16', '湖南卫视', '东方卫视', '江苏卫视', '浙江卫视', '北京卫视', '深圳卫视', '广东卫视'}.union(OVERSEAS, MALAYSIA, JAPAN, INTERNATIONAL)
 # Keep a non-browser UA: browser-like UAs trigger CloudFront 403 WAF checks on RTM feeds.
 UA = 'Mozilla/5.0 (compatible; Personal-IPTV-Playlist/1.0)'
@@ -169,6 +172,9 @@ def public_url(url):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username is not None:
         raise ValueError('Unsupported URL')
+    host = parsed.hostname.lower().rstrip('.')
+    if host in BLOCKED_HOSTS or any(host == s or host.endswith('.' + s) for s in BLOCKED_HOST_SUFFIXES):
+        raise ValueError('Blocked host')
     _verify_public_host(parsed.hostname, parsed.port)
     return url
 
