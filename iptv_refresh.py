@@ -35,7 +35,11 @@ SOURCES = (
     'https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u',
     'https://raw.githubusercontent.com/jisoypub/iptv/main/ipv4.m3u',
     'https://guovin.github.io/iptv-api/ipv4.m3u',
+    'https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u',
+    'https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u',
+    'https://raw.githubusercontent.com/walke2019/MYIPTV/main/output/result.m3u',
     'https://iptv-org.github.io/iptv/countries/cn.m3u',
+    'https://iptv-org.github.io/iptv/countries/hk.m3u',
     'https://chaniug.github.io/IPTV-Collector/iptv-cn.m3u',
     'https://raw.githubusercontent.com/ldm168168/IPTV-2/main/JSIPTV.m3u',
 )
@@ -50,7 +54,9 @@ JIANGSU = ('江苏新闻', '江苏城市', '江苏综艺', '江苏影视', '江�
            '优漫卡通卫视', '江苏国际')
 TAIZHOU = ('泰州新闻综合', '泰州公共', '泰州教育')
 OVERSEAS = (
-    '凤凰卫视资讯台', '凤凰卫视中文台', '凤凰卫视香港台', 'TVBS亚洲台', '港台电视31', '港台电视32', 'HOY TV', 'HOY资讯台',
+    '凤凰卫视资讯台', '凤凰卫视中文台', '凤凰卫视香港台',
+    'TVB翡翠台', 'TVB明珠台', 'TVB无线新闻台', 'TVB Plus', 'ViuTV',
+    'TVBS亚洲台', '港台电视31', '港台电视32', 'HOY TV', 'HOY资讯台',
     '港台电视33', '港台电视34', '港台电视35', 'HOY 76',
     '台视新闻台', 'TVBS新闻台', '客家电视台',
     '大爱一台', '大爱二台', '大爱电视PLUS', '美国中文电视',
@@ -83,6 +89,29 @@ ALIASES = {
     '泰州综合': '泰州新闻综合', '江苏泰州新闻综合': '泰州新闻综合',
     '江苏泰州公共': '泰州公共', '江苏泰州教育': '泰州教育',
     'TVBS ASIA': 'TVBS亚洲台', 'TVBS亚洲': 'TVBS亚洲台',
+    '凤凰中文': '凤凰卫视中文台', '凤凰中文台': '凤凰卫视中文台',
+    '鳳凰衛視中文台': '凤凰卫视中文台', '鳳凰中文': '凤凰卫视中文台', 'PHOENIX CHINESE': '凤凰卫视中文台',
+    '凤凰资讯': '凤凰卫视资讯台', '凤凰资讯台': '凤凰卫视资讯台',
+    '鳳凰衛視資訊台': '凤凰卫视资讯台', '鳳凰資訊': '凤凰卫视资讯台', 'PHOENIX INFONEWS': '凤凰卫视资讯台',
+    '凤凰香港': '凤凰卫视香港台', '凤凰香港台': '凤凰卫视香港台',
+    '鳳凰衛視香港台': '凤凰卫视香港台', '鳳凰香港': '凤凰卫视香港台', 'PHOENIX HONG KONG': '凤凰卫视香港台',
+    '翡翠台': 'TVB翡翠台', '香港翡翠台': 'TVB翡翠台', 'TVB JADE': 'TVB翡翠台', 'TVB翡翠': 'TVB翡翠台',
+    '明珠台': 'TVB明珠台', '香港明珠台': 'TVB明珠台', 'TVB PEARL': 'TVB明珠台', 'TVB明珠': 'TVB明珠台',
+    'TVB无綫新闻台': 'TVB无线新闻台', 'TVB無綫新聞台': 'TVB无线新闻台',
+    'TVB无线新闻': 'TVB无线新闻台', 'TVB无綫新闻': 'TVB无线新闻台', 'TVB無綫新聞': 'TVB无线新闻台',
+    'TVB新闻台': 'TVB无线新闻台', 'TVB新聞台': 'TVB无线新闻台',
+    '无线新闻台': 'TVB无线新闻台', '无綫新闻台': 'TVB无线新闻台', '無綫新聞台': 'TVB无线新闻台',
+    '无线新闻': 'TVB无线新闻台', '无綫新闻': 'TVB无线新闻台', '無綫新聞': 'TVB无线新闻台',
+    'TVB NEWS': 'TVB无线新闻台', 'TVB I-NEWS': 'TVB无线新闻台',
+    'TVB J2': 'TVB Plus', '无线J2': 'TVB Plus', '无綫J2': 'TVB Plus', '無綫J2': 'TVB Plus', 'J2台': 'TVB Plus',
+    'VIU TV': 'ViuTV',
+    'RTHK TV 31': '港台电视31', 'RTHK 31': '港台电视31', '港台31': '港台电视31',
+    'RTHK TV 32': '港台电视32', 'RTHK 32': '港台电视32', '港台32': '港台电视32',
+    'RTHK TV 33': '港台电视33', 'RTHK 33': '港台电视33', '港台33': '港台电视33',
+    'RTHK TV 34': '港台电视34', 'RTHK 34': '港台电视34', '港台34': '港台电视34',
+    'RTHK TV 35': '港台电视35', 'RTHK 35': '港台电视35', '港台35': '港台电视35',
+    '香港开电视': 'HOY TV', '香港開電視': 'HOY TV', 'HOY77': 'HOY TV', 'HOY 77': 'HOY TV',
+    'HOY INFOTAINMENT': 'HOY资讯台', 'HOY資訊台': 'HOY资讯台', 'HOY78': 'HOY资讯台', 'HOY 78': 'HOY资讯台',
 }
 NAMES = tuple(sorted(set(CHANNEL_GROUP) | ALIASES.keys(), key=len, reverse=True))
 QUALITY = {2160: '4K', 1080: '1080P', 720: '720P'}
@@ -212,7 +241,7 @@ def live_variant(url):
     return None
 
 
-def probe(url):
+def probe(url, min_quality=720):
     started = time.monotonic()
     try:
         variant = live_variant(url)
@@ -230,6 +259,8 @@ def probe(url):
             if stream.get('codec_name') not in {'h264', 'hevc'} or not isinstance(w, int) or not isinstance(h, int):
                 continue
             for minimum_width, quality in ((3840, 2160), (1440, 1080), (960, 720)):
+                if quality < min_quality:
+                    continue
                 if w >= minimum_width and h >= quality:
                     return quality, time.monotonic() - started, url, variant
     except (OSError, ValueError, KeyError, http.client.HTTPException, subprocess.SubprocessError):
@@ -240,11 +271,12 @@ def probe(url):
 def select(item):
     channel, urls = item
     best = None
+    min_quality = 1080 if CHANNEL_GROUP[channel] in CORE_GROUPS else 720
     deadline = time.monotonic() + 75
     for url in list(candidate_urls(channel, urls))[:22]:
         if time.monotonic() >= deadline:
             break
-        result = probe(url)
+        result = probe(url, min_quality=min_quality)
         if result is None:
             continue
         if channel == '湖南卫视' and url == HUNAN_PRIMARY and result[0] >= 1080:

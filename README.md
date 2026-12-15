@@ -10,7 +10,7 @@
 | 统一频道名 | 以脚本里的频道表为准。例如 `CCTV5PLUS` 归为 `CCTV-5+`，`上海卫视` 归为 `东方卫视`，`福建东南卫视` 归为 `东南卫视`。同一频道的不同画质合在一起比较。`CCTV-4`、`CCTV-4K` 和 `CCTV-5+` 各有独立条目。 |
 | 过滤地址 | 只探测能解析到公网 IPv4 的 HTTP(S) 地址。排除明显的录播扩展名、含临时凭据参数的地址、组播及私网地址。按来源主机轮流取候选，单频道最多尝试 22 路，约 75 秒的预算用完后停止开始新探测。 |
 | 检查直播 | 读取 HLS 清单，检查直播分片并排除有结束标记或标为 VOD 的清单。遇到多码率清单，选择声明分辨率最高的变体进行探测。最后用 FFprobe 读取实际的视频编码和画面尺寸。 |
-| 选择画质 | 接受 H.264 或 HEVC。达到 `3840×2160` 标为 4K，达到 `1440×1080` 标为 1080P，达到 `960×720` 标为 720P。每档同时要求宽、高达标。优先高档，同档优先探测耗时较短的地址。拿到 4K 就结束。普通频道拿到 4 秒内探测成功的 1080P 也可结束，重点频道会继续找 4K。 |
+| 选择画质 | 接受 H.264 或 HEVC。达到 `3840×2160` 标为 4K，达到 `1440×1080` 标为 1080P，达到 `960×720` 标为 720P。每档同时要求宽、高达标。**央视频道与省级卫视严格要求 1080P 及以上；其余全部频道（地方台与境外频道）优先 4K/1080P，同时接受 720P 兜底**。同档优先探测耗时较短的地址。拿到 4K 就结束。普通频道拿到 4 秒内探测成功的 1080P 也可结束，重点频道会继续找 4K。 |
 | 生成 M3U | 每台只保留一路，按频道表输出。若不同标签解析到同一个变体地址，只保留顺序靠前的频道。播放器收到原始入口，便于上游处理跳转和自适应。 |
 | 发布或保留上一版 | 先完整写入临时文件，再原子替换。零合格源、核心央视与卫视不足 35 路或新版本总频道数下降超过 `max(3, 上一版频道数 // 4)` 时保留旧文件。小幅波动时，某台没有合格源就会从当日清单省略，日志列出缺项。 |
 
@@ -18,7 +18,7 @@
 
 ### 湖南卫视
 
-用户反馈原芒果 CDN 线路在 Apple TV 上播放失败。脚本排除该频道来自 `hlsal-ldvt.qing.mgtv.com` 的地址，并优先保留已通过 VPS 连续解码验证的替代线路。替代线路每天仍需通过探测且达到 1080P，失败时自动比较其他候选，可降到 720P。
+用户反馈原芒果 CDN 线路在 Apple TV 上播放失败。脚本排除该频道来自 `hlsal-ldvt.qing.mgtv.com` 的地址，并优先保留已通过 VPS 连续解码验证的替代线路。替代线路每天仍需通过探测且达到 1080P，失败时自动比较其他 1080P 及以上候选。
 
 ## 频道和顺序
 
@@ -27,7 +27,7 @@
 3. **上海地方台**。筛选上海新闻综合、上海都市、东方影视、第一财经、五星体育和部分区台。只收录通过探测的频道。
 4. **江苏省台**。筛选江苏新闻、城市、综艺、影视、体育休闲、教育、优漫卡通卫视和江苏国际。江苏卫视列在省级卫视组。
 5. **泰州地方台**。筛选泰州新闻综合、公共、教育。
-6. **中文海外**。优先筛选香港电台、HOY、凤凰卫视、TVBS 亚洲台、TVBS 新闻台、台视新闻、民视新闻、新加坡 Channel 5、Channel 8、Channel U 等。
+6. **中文海外**。优先筛选凤凰卫视、TVB 翡翠台、TVB 明珠台、TVB 无线新闻台、TVB Plus、ViuTV、香港电台、HOY、TVBS 亚洲台、TVBS 新闻台、台视新闻、民视新闻、新加坡 Channel 5、Channel 8、Channel U 等（优先 1080P，接受 720P 兜底）。
 7. **马来西亚频道**。筛选 Media Prima 的 TV3、华语频道 8TV，以及 RTM 的 TV1、TV2、TV Okey 和 Berita RTM。相关频道可在 [Tonton](https://browse.tonton.com.my/live) 和 [RTMKlik](https://rtmklik.rtm.gov.my/) 核对。
 8. **日本频道**。筛选 NHK WORLD-JAPAN（NHK 面向国际观众的英语直播）和 Rチャンネル分发的 TOKYO MX 精选、日テレNEWS、FNN プライムオンライン、日テレNEWSセレクト、共同通信 News、ウェザーニュースLiVE。日本国内台的同步直播入口见下方。
 9. **国际媒体**。筛选 BBC News、CNN International、CNN US、France 24 English、DW English、Bloomberg TV、新加坡 CNA、CNA Originals 和 TaiwanPlus。
@@ -56,7 +56,7 @@ NHK 综合、日本电视台、朝日电视台、TBS、富士电视台及东京�
 
 ## 数据来源
 
-每日上游地址见 `iptv_refresh.py` 的 `SOURCES`。主要使用 [Guovin IPTV-API](https://github.com/Guovin/iptv-api)、[iptv-org](https://github.com/iptv-org/iptv)、[91 直播](https://www.91zhibo.net/iptv/)、[best-fan](https://github.com/best-fan/iptv-sources)、[vbskycn](https://github.com/vbskycn/iptv)、[jisoypub](https://github.com/jisoypub/iptv)、[IPTV-Collector](https://github.com/Chaniug/IPTV-Collector) 和 [JSIPTV](https://github.com/ldm168168/IPTV-2)。本地候选补充了 [上海公开候选](https://github.com/wangjiezhe/wcb1969-iptv)等地址。
+每日上游地址见 `iptv_refresh.py` 的 `SOURCES`。主要使用 [Guovin IPTV-API](https://github.com/Guovin/iptv-api)、[suxuang/myIPTV](https://github.com/suxuang/myIPTV)、[walke2019/MYIPTV](https://github.com/walke2019/MYIPTV)、[iptv-org](https://github.com/iptv-org/iptv)（含 `cn.m3u` 与 `hk.m3u`）、[91 直播](https://www.91zhibo.net/iptv/)、[best-fan](https://github.com/best-fan/iptv-sources)、[vbskycn](https://github.com/vbskycn/iptv)、[jisoypub](https://github.com/jisoypub/iptv)、[IPTV-Collector](https://github.com/Chaniug/IPTV-Collector) 和 [JSIPTV](https://github.com/ldm168168/IPTV-2)。本地候选补充了 [上海公开候选](https://github.com/wangjiezhe/wcb1969-iptv)等地址。
 
 地方频道补充候选见 [`config/regional.m3u`](config/regional.m3u)。频道可到各地广电入口核对。[上海看看新闻](https://live.kankanews.com/huikan)、[江苏荔枝网](https://live.jstv.com/)、[泰州广电](https://www.tz2100.com/)。
 
