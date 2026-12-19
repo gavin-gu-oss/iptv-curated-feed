@@ -116,6 +116,7 @@ ALIASES = {
 NAMES = tuple(sorted(set(CHANNEL_GROUP) | ALIASES.keys(), key=len, reverse=True))
 QUALITY = {2160: '4K', 1080: '1080P', 720: '720P'}
 CORE_GROUPS = {'央视频道', '省级卫视'}
+CORE_STREAMS_PER_CHANNEL = 2
 MIN_CORE_CHANNELS = 35
 HUNAN_PRIMARY = 'http://107.150.60.122/live/hnwshd.m3u8'
 # Hosts/domains known to serve fake App-promo QR loops or stale looped recordings.
@@ -274,24 +275,69 @@ def probe(url, min_quality=720):
     return None
 
 
+def _stream_rank(channel, result):
+    quality, elapsed, url, _ = result
+    is_hunan_primary = int(channel == '湖南卫视' and url == HUNAN_PRIMARY and quality >= 1080)
+    return is_hunan_primary, quality, -elapsed
+
+
+def _pick_streams(channel, qualified, target):
+    ordered = sorted(qualified.values(), key=lambda r: _stream_rank(channel, r), reverse=True)
+    if target <= 1 or len(ordered) <= 1:
+        return ordered[:target]
+    picked = []
+    used_hosts = set()
+    for item in ordered:
+        host = (urllib.parse.urlsplit(item[2]).hostname or '').lower()
+        if host not in used_hosts:
+            picked.append(item)
+            used_hosts.add(host)
+            if len(picked) == target:
+                return picked
+    picked_variants = {item[3] for item in picked}
+    for item in ordered:
+        if item[3] not in picked_variants:
+            picked.append(item)
+            picked_variants.add(item[3])
+            if len(picked) == target:
+                break
+    return picked
+
+
 def select(item):
     channel, urls = item
-    best = None
-    min_quality = 1080 if CHANNEL_GROUP[channel] in CORE_GROUPS else 720
-    deadline = time.monotonic() + 75
-    for url in list(candidate_urls(channel, urls))[:22]:
+    is_core = CHANNEL_GROUP[channel] in CORE_GROUPS
+    target = CORE_STREAMS_PER_CHANNEL if is_core else 1
+    min_quality = 1080 if is_core else 720
+    max_candidates = 30 if is_core else 22
+    deadline = time.monotonic() + (95 if is_core else 75)
+    qualified = {}
+    for url in list(candidate_urls(channel, urls))[:max_candidates]:
         if time.monotonic() >= deadline:
             break
         result = probe(url, min_quality=min_quality)
         if result is None:
             continue
-        if channel == '湖南卫视' and url == HUNAN_PRIMARY and result[0] >= 1080:
-            return channel, result
-        if best is None or (result[0], -result[1]) > (best[0], -best[1]):
-            best = result
-        if best[0] == 2160 or (best[0] == 1080 and best[1] < 4 and channel not in PREFER_UHD):
-            break
-    return channel, best
+        variant = result[3]
+        prev = qualified.get(variant)
+        if prev is None or _stream_rank(channel, result) > _stream_rank(channel, prev):
+            qualified[variant] = result
+        if target == 1:
+            best = next(iter(qualified.values()))
+            if best[0] == 2160 or (best[0] == 1080 and best[1] < 4 and channel not in PREFER_UHD):
+                break
+        else:
+            picked = _pick_streams(channel, qualified, target)
+            if len(picked) == target:
+                hosts = {(urllib.parse.urlsplit(r[2]).hostname or '').lower() for r in picked}
+                if len(hosts) >= target:
+                    primary, backup = picked[0], picked[1]
+                    if channel in PREFER_UHD:
+                        if primary[0] == 2160 and backup[0] >= 1080 and backup[1] < 4:
+                            break
+                    elif primary[0] >= 1080 and primary[1] < 4 and backup[0] >= 1080 and backup[1] < 6:
+                        break
+    return channel, _pick_streams(channel, qualified, target)
 
 
 def read_candidates():
@@ -328,16 +374,17 @@ def write_result(selected):
     if not selected:
         print('No qualified streams; keeping the last published file.', flush=True)
         return False
+    unique_channels = {name for name, _, _ in selected}
     core_total = sum(len(GROUPS[g]) for g in CORE_GROUPS)
-    core_count = sum(CHANNEL_GROUP[name] in CORE_GROUPS for name, _, _ in selected)
+    core_count = sum(CHANNEL_GROUP[name] in CORE_GROUPS for name in unique_channels)
     if core_count < MIN_CORE_CHANNELS:
         print(f'Core coverage dropped to {core_count}/{core_total} (min {MIN_CORE_CHANNELS}); keeping the last published file.', flush=True)
         return False
     former = None
     if PLAYLIST.is_file():
-        former = sum(1 for _ in entries(PLAYLIST.read_text(encoding='utf-8')))
-        if len(selected) < former - max(3, former // 4):
-            print(f'Coverage dropped from {former} to {len(selected)}; keeping the last published file.', flush=True)
+        former = len({name for name, _ in entries(PLAYLIST.read_text(encoding='utf-8'))})
+        if len(unique_channels) < former - max(3, former // 4):
+            print(f'Coverage dropped from {former} to {len(unique_channels)} channels; keeping the last published file.', flush=True)
             return False
     updated = datetime.datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(timespec='seconds')
     lines = ['#EXTM3U', f'# Updated {updated}']
@@ -348,8 +395,9 @@ def write_result(selected):
     ))
     for name, height, url in ordered:
         group = CHANNEL_GROUP[name]
-        quality = QUALITY[height]
-        lines.extend([f'#EXTINF:-1 tvg-id="{name}" tvg-name="{name}" group-title="{group}",{name} {quality}', url])
+        # Core groups omit the quality suffix so primary + backup share identical titles and merge in IPTV players.
+        display_name = name if group in CORE_GROUPS else f'{name} {QUALITY[height]}'
+        lines.extend([f'#EXTINF:-1 tvg-id="{name}" tvg-name="{name}" group-title="{group}",{display_name}', url])
     with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=DIRECTORY, delete=False) as output:
         temporary = Path(output.name)
         try:
@@ -361,8 +409,8 @@ def write_result(selected):
         finally:
             temporary.unlink(missing_ok=True)
     counts = ', '.join(f'{label}={sum(h == height for _, h, _ in selected)}' for height, label in QUALITY.items())
-    delta = f', delta {len(selected) - former:+d} vs previous {former}' if former is not None else ''
-    print(f'Published {len(selected)} channels (core {core_count}/{core_total}{delta}): {counts}', flush=True)
+    delta = f', delta {len(unique_channels) - former:+d} vs previous {former}' if former is not None else ''
+    print(f'Published {len(unique_channels)} channels ({len(selected)} streams, core {core_count}/{core_total}{delta}): {counts}', flush=True)
     return True
 
 
@@ -370,17 +418,23 @@ def main():
     candidates = read_candidates()
     seen_urls = set()
     selected = []
+    stream_counts = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-        for name, result in pool.map(select, candidates.items()):
-            if result:
-                height, _, url, variant = result
+        for name, results in pool.map(select, candidates.items()):
+            for height, _, url, variant in results:
                 if variant not in seen_urls:
                     seen_urls.add(variant)
                     selected.append((name, height, url))
+                    stream_counts[name] = stream_counts.get(name, 0) + 1
     present = {name for name, _, _ in selected}
     for group, names in GROUPS.items():
         missing = [name for name in names if name not in present]
-        print(f'{group}: {len(names) - len(missing)}/{len(names)}; missing: {", ".join(missing) or "none"}', flush=True)
+        if group in CORE_GROUPS:
+            dual = sum(stream_counts.get(name, 0) >= CORE_STREAMS_PER_CHANNEL for name in names)
+            single = sum(stream_counts.get(name, 0) == 1 for name in names)
+            print(f'{group}: {len(names) - len(missing)}/{len(names)} (dual={dual}, single={single}); missing: {", ".join(missing) or "none"}', flush=True)
+        else:
+            print(f'{group}: {len(names) - len(missing)}/{len(names)}; missing: {", ".join(missing) or "none"}', flush=True)
     return 0 if write_result(selected) else 2
 
 
